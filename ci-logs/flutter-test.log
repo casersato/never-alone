@@ -1,0 +1,27 @@
+
+::group::✅ Passing tests
+✅ /home/runner/work/never-alone/never-alone/test/formatters_test.dart: Числа и склонения разделитель тысяч
+✅ /home/runner/work/never-alone/never-alone/test/formatters_test.dart: Числа и склонения очко / очка / очков
+✅ /home/runner/work/never-alone/never-alone/test/formatters_test.dart: Числа и склонения знак у корректировок
+✅ /home/runner/work/never-alone/never-alone/test/formatters_test.dart: Даты и периоды формат даты
+✅ /home/runner/work/never-alone/never-alone/test/formatters_test.dart: Даты и периоды неделя начинается в понедельник
+✅ /home/runner/work/never-alone/never-alone/test/formatters_test.dart: Даты и периоды границы месяца
+✅ /home/runner/work/never-alone/never-alone/test/formatters_test.dart: Игровой ID нормализация и проверка
+✅ /home/runner/work/never-alone/never-alone/test/formatters_test.dart: UUID v4 для защиты от двойной отправки
+✅ /home/runner/work/never-alone/never-alone/test/widget_test.dart: экран входа: название, вход и регистрация
+✅ /home/runner/work/never-alone/never-alone/test/widget_test.dart: ТОП-10: места, ничья, пустое состояние
+✅ /home/runner/work/never-alone/never-alone/test/widget_test.dart: строка рейтинга и пьедестал
+✅ /home/runner/work/never-alone/never-alone/test/widget_test.dart: итоги периода: статусы
+✅ /home/runner/work/never-alone/never-alone/test/widget_test.dart: значки должностей
+✅ /home/runner/work/never-alone/never-alone/test/excel_roundtrip_test.dart: ТОП-10 содержит только игроков с очками, ничьи сохраняются
+✅ /home/runner/work/never-alone/never-alone/test/excel_roundtrip_test.dart: XLSX: запись нескольких листов и чтение обратно
+✅ /home/runner/work/never-alone/never-alone/test/excel_roundtrip_test.dart: экспорт участников можно сразу импортировать обратно
+✅ /home/runner/work/never-alone/never-alone/test/import_parser_test.dart: находит заголовки в любом месте первых строк
+✅ /home/runner/work/never-alone/never-alone/test/import_parser_test.dart: ошибки: пустой ник, неверный ID, дубликат, плохая дата
+✅ /home/runner/work/never-alone/never-alone/test/import_parser_test.dart: без заголовка: A — ник, B — ID; числа из Excel приводятся к строке
+✅ /home/runner/work/never-alone/never-alone/test/import_parser_test.dart: без заголовка, но первая строка — подписи
+✅ /home/runner/work/never-alone/never-alone/test/import_parser_test.dart: даты: ISO, точки, слэши, число Excel
+✅ /home/runner/work/never-alone/never-alone/test/import_parser_test.dart: toJson для сервера
+::endgroup::
+
+🎉 22 tests passed.
