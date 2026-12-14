@@ -29,6 +29,7 @@ Android-приложение (Flutter) с онлайн-базой Supabase: оч
 3. Адрес базы и публичный ключ — в [`config/app_defines.json`](config/app_defines.json).
 4. Сборка APK запускается сама при каждом изменении кода (GitHub Actions); отчёт и APK — в ветке `ci-output`.
 5. Установить APK → зарегистрироваться → **«Я лидер гильдии»**. Дальше лидер подтверждает остальных.
+6. **iPhone и ПК** — веб-версия: https://casersato.github.io/never-alone/ (Safari → «На экран „Домой“»). Подробнее — в docs/SETUP.md.
 
 > Секретный ключ `service_role` / `sb_secret_…` в приложение **не** добавляется и нигде в репозитории не хранится.
 
