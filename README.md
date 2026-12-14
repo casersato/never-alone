@@ -26,8 +26,8 @@ Android-приложение (Flutter) с онлайн-базой Supabase: оч
 
 1. **Supabase** (бесплатно): новый проект → SQL Editor → выполнить [`supabase/setup_all.sql`](supabase/setup_all.sql).
 2. **Authentication → Providers → Email**: выключить «Confirm email» (иначе каждому игроку придёт письмо).
-3. **GitHub → Settings → Secrets → Actions**: `SUPABASE_URL` и `SUPABASE_ANON_KEY` (публичный ключ).
-4. **Actions → «Сборка NEVER ALONE» → Run workflow**. Готовый APK появится в **Releases**.
+3. Адрес базы и публичный ключ — в [`config/app_defines.json`](config/app_defines.json).
+4. Сборка APK запускается сама при каждом изменении кода (GitHub Actions); отчёт и APK — в ветке `ci-output`.
 5. Установить APK → зарегистрироваться → **«Я лидер гильдии»**. Дальше лидер подтверждает остальных.
 
 > Секретный ключ `service_role` / `sb_secret_…` в приложение **не** добавляется и нигде в репозитории не хранится.

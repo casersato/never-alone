@@ -16,28 +16,24 @@
 
 ## 2. Сборка APK в GitHub Actions
 
-1. Репозиторий → **Settings → Secrets and variables → Actions → New repository secret**:
+Сборка запускается сама при каждом изменении кода в ветке `main` (или вручную: **Actions → «Сборка NEVER ALONE» → Run workflow**).
 
-   | Имя | Значение |
-   |---|---|
-   | `SUPABASE_URL` | Project URL |
-   | `SUPABASE_ANON_KEY` | anon / publishable key |
-   | `ANDROID_KEYSTORE_BASE64` | ключ подписи (см. ниже) |
-   | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | пароли ключа |
+- Адрес базы и **публичный** ключ лежат в [`config/app_defines.json`](../config/app_defines.json).
+  Это publishable-ключ: его можно встраивать в приложение, данные защищают RLS и серверные функции.
+  Для другого проекта Supabase замените в файле оба значения.
+- Отчёт каждой сборки (логи, APK, `apksigner.jar`) — в ветке `ci-output`.
 
-2. **Actions → «Сборка NEVER ALONE» → Run workflow**. Через 8–12 минут:
-   - APK в **Releases** (`NEVER_ALONE-v1.0.N.apk`) — ссылку можно раздать гильдии;
-   - тот же APK во вкладке **Artifacts** у запуска.
+**Подпись.** Чтобы новые версии ставились поверх старых без удаления, APK подписывается постоянным ключом
+(`NEVER_ALONE-signing-key.p12`, alias `neveralone`, пароль хранится у владельца отдельно). Ключ не лежит в репозитории.
+Два способа:
 
-**Ключ подписи** нужен, чтобы новые версии ставились поверх старых без удаления.
-Создать один раз (нужна Java):
+1. Вручную: `java -jar apksigner.jar sign --ks NEVER_ALONE-signing-key.p12 --ks-key-alias neveralone --alignment-preserved --out NEVER_ALONE.apk app-release.apk`
+   (`apksigner.jar` и неподписанный APK — в ветке `ci-output`).
+2. Автоматически в CI: **Settings → Secrets and variables → Actions** →
+   `ANDROID_KEYSTORE_BASE64` (`base64 -w0 NEVER_ALONE-signing-key.p12`) и `ANDROID_KEYSTORE_PASSWORD`.
+   Тогда сборка подпишет APK сама и выложит его в **Releases**.
 
-```bash
-keytool -genkeypair -v -keystore release.jks -alias neveralone -keyalg RSA -keysize 2048 -validity 10000
-base64 -w0 release.jks   # результат → ANDROID_KEYSTORE_BASE64
-```
-
-Без ключа сборка подписывается временным ключом — тогда перед обновлением старую версию нужно удалить
+Без постоянного ключа APK подписан временным ключом — перед установкой такой версии старую нужно удалить
 (данные не пропадут: они на сервере).
 
 ## 3. Первый запуск
@@ -97,6 +93,6 @@ flutter run --dart-define=SUPABASE_URL=https://xxxx.supabase.co --dart-define=SU
 |---|---|
 | «Сервер не обновлён: выполните SQL-миграции» | Не выполнен `setup_all.sql` |
 | «Email не подтверждён» | Выключите Confirm email (шаг 1.3) или откройте письмо |
-| Экран «Подключение к серверу» при запуске | APK собран без `SUPABASE_URL`/`SUPABASE_ANON_KEY` в Secrets |
+| Экран «Подключение к серверу» при запуске | APK собран без `config/app_defines.json` (адрес и ключ Supabase) |
 | «Нет доступа: аккаунт ещё не подтверждён лидером» | Лидер должен подтвердить заявку на доступ |
 | Обновление не ставится поверх старой версии | Нет постоянного ключа подписи — удалите старую версию или добавьте ключ |
