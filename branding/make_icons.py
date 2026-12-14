@@ -5,6 +5,7 @@
 Результат:
   assets/images/emblem.png                    — эмблема для приложения (1024px)
   branding/android/res/...                    — иконки, копируются в android/app/src/main/res при сборке
+  web/icons/..., web/favicon.png              — иконки веб-версии (iPhone, браузер)
 """
 import math
 import os
@@ -235,6 +236,19 @@ def main():
         fh.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n'
                  '    <color name="ic_launcher_background">#05070D</color>\n'
                  '    <color name="notification_accent">#8B5CF6</color>\n</resources>\n')
+    # Веб-версия (iPhone «На экран Домой», Android Chrome, ПК)
+    def on_bg(px, scale):
+        canvas = Image.new("RGBA", (px, px), BG)
+        inner = int(px * scale)
+        canvas.alpha_composite(fg_full.resize((inner, inner), Image.LANCZOS), ((px - inner) // 2, (px - inner) // 2))
+        return canvas
+
+    save(big_icon.resize((192, 192), Image.LANCZOS), "web", "icons", "Icon-192.png")
+    save(big_icon.resize((512, 512), Image.LANCZOS), "web", "icons", "Icon-512.png")
+    save(on_bg(192, 0.62), "web", "icons", "Icon-maskable-192.png")
+    save(on_bg(512, 0.62), "web", "icons", "Icon-maskable-512.png")
+    save(on_bg(180, 0.80).convert("RGB"), "web", "icons", "apple-touch-icon.png")
+    save(big_icon.resize((64, 64), Image.LANCZOS), "web", "favicon.png")
     print("Иконки созданы")
 
 

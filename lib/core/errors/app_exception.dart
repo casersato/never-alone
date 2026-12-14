@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -24,12 +23,15 @@ class AppException implements Exception {
     if (error is AuthException) {
       return AppException(translateAuth(error.message), code: error.statusCode);
     }
-    if (error is SocketException || error is TimeoutException || error is HandshakeException) {
-      return const AppException('Нет соединения с сервером. Проверьте интернет и попробуйте снова.');
-    }
     final text = error.toString();
-    if (text.contains('SocketException') ||
+    if (error is TimeoutException ||
+        text.contains('SocketException') ||
+        text.contains('HandshakeException') ||
         text.contains('ClientException') ||
+        text.contains('XMLHttpRequest error') ||
+        text.contains('Failed to fetch') ||
+        text.contains('Load failed') ||
+        text.contains('NetworkError') ||
         text.contains('Failed host lookup') ||
         text.contains('Connection refused') ||
         text.contains('Connection closed')) {

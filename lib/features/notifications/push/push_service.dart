@@ -23,6 +23,9 @@ class PushService {
   bool get available => _ready;
 
   String get statusText {
+    if (kIsWeb) {
+      return 'В веб-версии уведомления приходят внутри приложения.';
+    }
     if (!AppConfig.firebaseConfigured) {
       return 'Push не настроены в сборке. Уведомления приходят внутри приложения.';
     }
@@ -31,7 +34,7 @@ class PushService {
   }
 
   Future<void> initFirebase() async {
-    if (!AppConfig.firebaseConfigured || _ready) return;
+    if (kIsWeb || !AppConfig.firebaseConfigured || _ready) return;
     try {
       await Firebase.initializeApp(
         options: const FirebaseOptions(

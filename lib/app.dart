@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/session/session_controller.dart';
 import 'core/session/session_scope.dart';
+import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/messages.dart';
 import 'features/auth/ui/auth_gate.dart';
@@ -29,7 +31,25 @@ class NeverAloneApp extends StatelessWidget {
       ],
       scaffoldMessengerKey: scaffoldMessengerKey,
       navigatorKey: navigatorKey,
-      builder: (context, child) => SessionScope(controller: session, child: child ?? const SizedBox.shrink()),
+      builder: (context, child) {
+        final app = SessionScope(controller: session, child: child ?? const SizedBox.shrink());
+        if (!kIsWeb) return app;
+        // Браузер на компьютере: колонка шириной с планшет по центру экрана.
+        return ColoredBox(
+          color: AppColors.bg,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: LayoutBuilder(
+                builder: (ctx, box) => MediaQuery(
+                  data: MediaQuery.of(ctx).copyWith(size: Size(box.maxWidth, box.maxHeight)),
+                  child: app,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
       home: const AuthGate(),
     );
   }

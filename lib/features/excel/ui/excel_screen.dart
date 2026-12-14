@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/session/session_scope.dart';
@@ -116,7 +117,7 @@ class _ExcelScreenState extends State<ExcelScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.save_alt),
-              title: const Text('Сохранить на телефон'),
+              title: Text(kIsWeb ? 'Скачать файл' : 'Сохранить на телефон'),
               onTap: () => Navigator.of(ctx).pop('save'),
             ),
             ListTile(
@@ -133,7 +134,7 @@ class _ExcelScreenState extends State<ExcelScreen> {
     try {
       if (action == 'save') {
         final saved = await FileExport.saveAs(fileName, bytes);
-        if (saved) AppMessages.success('Файл сохранён: $fileName');
+        if (saved) AppMessages.success(kIsWeb ? 'Файл скачан: $fileName' : 'Файл сохранён: $fileName');
       } else if (action == 'share') {
         await FileExport.share(fileName, bytes);
       }

@@ -157,3 +157,68 @@ jobs:
           git add -A
           git -c user.name="ci" -c user.email="ci@users.noreply.github.com" commit -qm "CI output: run ${{ github.run_number }}"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-output
+
+  web:
+    name: Веб-версия (iPhone, ПК) → GitHub Pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Зависимости
+        run: |
+          mkdir -p ci-logs
+          flutter pub get 2>&1 | tee ci-logs/web-pub-get.log
+
+      - name: Сборка веб-версии
+        id: build_web
+        run: |
+          flutter build web --release --base-href /never-alone/ --no-web-resources-cdn \
+            --dart-define-from-file=config/app_defines.json \
+            --dart-define=APP_VERSION="1.0.${{ github.run_number }}" 2>&1 | tee ci-logs/build-web.log
+          touch build/web/.nojekyll
+          du -sh build/web | tee -a ci-logs/build-web.log
+
+      - name: Проверка в браузере (экран iPhone)
+        id: smoke
+        continue-on-error: true
+        run: |
+          mkdir -p site && cp -r build/web site/never-alone
+          (cd site && nohup python3 -m http.server 8080 >/dev/null 2>&1 &)
+          npm install --no-save --no-audit --no-fund puppeteer-core > ci-logs/npm.log 2>&1
+          sleep 1
+          node ci/web_smoke.mjs http://localhost:8080/never-alone/ ci-logs/web-iphone.png config/app_defines.json 2>&1 | tee ci-logs/web-smoke.log
+          grep -q "FIRST_FRAME ok" ci-logs/web-smoke.log
+
+      - name: Публикация (ветка gh-pages)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          cd build/web
+          git init -q
+          git checkout -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "NEVER ALONE web ${{ github.run_number }} (${{ github.sha }})"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+
+      - name: Отчёт веб-сборки (ветка ci-web)
+        if: always()
+        run: |
+          OUT="$RUNNER_TEMP/ci-web"
+          mkdir -p "$OUT"
+          cp -r ci-logs "$OUT/" 2>/dev/null || true
+          echo "run=${{ github.run_number }} sha=${{ github.sha }} status=${{ job.status }} build=${{ steps.build_web.outcome }} smoke=${{ steps.smoke.outcome }}" > "$OUT/STATUS.txt"
+          cd "$OUT"
+          git init -q
+          git checkout -q -b ci-web
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "CI web: run ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-web
