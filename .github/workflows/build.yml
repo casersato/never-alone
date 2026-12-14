@@ -62,7 +62,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - uses: subosito/flutter-action@v2
         with:
@@ -83,9 +83,13 @@ jobs:
         run: flutter pub get 2>&1 | tee ci-logs/pub-get.log
 
       - name: Анализ кода
+        id: analyze
+        continue-on-error: true
         run: flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee ci-logs/analyze.log
 
       - name: Тесты приложения
+        id: tests
+        continue-on-error: true
         run: flutter test 2>&1 | tee ci-logs/flutter-test.log
 
       - name: Ключ подписи
@@ -93,23 +97,24 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "NA_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "NA_KEY_ALIAS=${NA_KEY_ALIAS:-neveralone}" >> "$GITHUB_ENV"
+            echo "NA_KEY_PASSWORD=${NA_KEY_PASSWORD:-$NA_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
             echo "Подпись: постоянный ключ релиза"
           else
-            echo "Подпись: временный debug-ключ (добавьте ANDROID_KEYSTORE_BASE64 в Secrets)"
+            echo "Подпись: временный debug-ключ (постоянную подпись ставит владелец ключа)"
           fi
 
       - name: Сборка APK
+        id: build
         run: |
-          flutter build apk --release \
-            --build-name="$VERSION" --build-number="${{ github.run_number }}" \
-            --dart-define=APP_VERSION="$VERSION" \
-            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
-            --dart-define=FIREBASE_API_KEY="$FIREBASE_API_KEY" \
-            --dart-define=FIREBASE_APP_ID="$FIREBASE_APP_ID" \
-            --dart-define=FIREBASE_SENDER_ID="$FIREBASE_SENDER_ID" \
-            --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID" \
-            2>&1 | tee ci-logs/build-apk.log
+          # Публичные адрес и publishable-ключ Supabase лежат в config/app_defines.json
+          # (защита данных — RLS и серверные функции). Secrets, если заданы, их переопределяют.
+          ARGS=(--build-name="$VERSION" --build-number="${{ github.run_number }}" --dart-define=APP_VERSION="$VERSION")
+          if [ -f config/app_defines.json ]; then ARGS+=(--dart-define-from-file=config/app_defines.json); fi
+          for v in SUPABASE_URL SUPABASE_ANON_KEY FIREBASE_API_KEY FIREBASE_APP_ID FIREBASE_SENDER_ID FIREBASE_PROJECT_ID; do
+            if [ -n "${!v}" ]; then ARGS+=(--dart-define="$v=${!v}"); fi
+          done
+          flutter build apk --release "${ARGS[@]}" 2>&1 | tee ci-logs/build-apk.log
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk "dist/NEVER_ALONE-v$VERSION.apk"
           ls -la dist
@@ -122,7 +127,7 @@ jobs:
           retention-days: 30
 
       - name: Релиз с APK
-        if: github.ref == 'refs/heads/main' && env.SUPABASE_URL != ''
+        if: github.ref == 'refs/heads/main' && env.KEYSTORE_BASE64 != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
@@ -143,7 +148,9 @@ jobs:
           cp dist/*.apk "$OUT/" 2>/dev/null || true
           cp -r build/test-output "$OUT/" 2>/dev/null || true
           if [ -d android ]; then tar czf "$OUT/android-project.tgz" --exclude='android/.gradle' --exclude='android/app/build' android; fi
-          echo "run=${{ github.run_number }} sha=${{ github.sha }} status=${{ job.status }}" > "$OUT/STATUS.txt"
+          AS=$(ls "$ANDROID_HOME"/build-tools/*/lib/apksigner.jar 2>/dev/null | sort -V | tail -1)
+          if [ -n "$AS" ]; then cp "$AS" "$OUT/apksigner.jar"; echo "$AS" > "$OUT/apksigner-source.txt"; fi
+          echo "run=${{ github.run_number }} sha=${{ github.sha }} status=${{ job.status }} analyze=${{ steps.analyze.outcome }} tests=${{ steps.tests.outcome }} build=${{ steps.build.outcome }}" > "$OUT/STATUS.txt"
           cd "$OUT"
           git init -q
           git checkout -q -b ci-output

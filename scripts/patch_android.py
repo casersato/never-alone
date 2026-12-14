@@ -3,7 +3,8 @@
 - разрешения INTERNET и POST_NOTIFICATIONS, название NEVER ALONE;
 - иконки лаунчера и уведомлений из branding/android/res;
 - applicationId kz.neveralone.app, minSdk 24;
-- подпись release-сборки ключом из переменных окружения (GitHub Secrets).
+- подпись release-сборки ключом из переменных окружения (GitHub Secrets);
+- release-lint отключён (падает на сторонних плагинах).
 Скрипт идемпотентен: повторный запуск ничего не ломает.
 """
 import os
@@ -88,6 +89,22 @@ SIGNING_GROOVY = '''
 '''
 
 
+# Проверка lint при release-сборке падает внутри самого lint на сторонних плагинах
+# (ошибка инструмента, не кода приложения), поэтому release-lint отключён.
+LINT_KTS = '''
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+'''
+
+LINT_GROOVY = '''
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+'''
+
 def patch_gradle():
     kts = os.path.join(APP, "build.gradle.kts")
     groovy = os.path.join(APP, "build.gradle")
@@ -97,6 +114,8 @@ def patch_gradle():
         g = re.sub(r'minSdk\s*=\s*[^\n]+', f'minSdk = {MIN_SDK}', g)
         if 'create("release")' not in g:
             g = g.replace("\n    buildTypes {", SIGNING_KTS + "\n    buildTypes {", 1)
+        if "checkReleaseBuilds" not in g:
+            g = g.replace("\n    buildTypes {", LINT_KTS + "\n    buildTypes {", 1)
         g = g.replace(
             'signingConfig = signingConfigs.getByName("debug")',
             'signingConfig = if (System.getenv("NA_KEYSTORE_PATH") != null) '
@@ -109,6 +128,8 @@ def patch_gradle():
         g = re.sub(r'applicationId\s+"[^"]*"', f'applicationId "{APP_ID}"', g)
         g = re.sub(r'applicationId\s*=\s*"[^"]*"', f'applicationId = "{APP_ID}"', g)
         g = re.sub(r'minSdk(?:Version)?\s*=?\s*flutter\.minSdkVersion', f'minSdkVersion {MIN_SDK}', g)
+        if "checkReleaseBuilds" not in g:
+            g = g.replace("\n    buildTypes {", LINT_GROOVY + "\n    buildTypes {", 1)
         if "NA_KEYSTORE_PATH" not in g:
             g = g.replace("\n    buildTypes {", SIGNING_GROOVY + "\n    buildTypes {", 1)
             g = g.replace(
