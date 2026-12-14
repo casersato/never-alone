@@ -1,0 +1,5 @@
+# Настройки Supabase CLI для этого проекта (supabase functions deploy push).
+# Функция push вызывается вебхуком базы и проверяет заголовок x-webhook-secret,
+# поэтому проверка JWT пользователя для неё отключена.
+[functions.push]
+verify_jwt = false

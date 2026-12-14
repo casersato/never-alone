@@ -1,0 +1,152 @@
+name: Сборка NEVER ALONE
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Тесты базы → анализ → тесты → APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+      FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+      FIREBASE_SENDER_ID: ${{ secrets.FIREBASE_SENDER_ID }}
+      FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      NA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      NA_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      NA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      VERSION: 1.0.${{ github.run_number }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Тесты базы данных (PostgreSQL 16)
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+        run: |
+          mkdir -p ci-logs
+          ./scripts/test_db.sh 2>&1 | tee ci-logs/db-tests.log
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Версия Flutter
+        run: flutter --version | tee ci-logs/flutter-version.log
+
+      - name: Android-проект
+        run: |
+          if [ ! -d android ]; then
+            flutter create --org kz.neveralone --project-name never_alone --platforms android . 2>&1 | tee ci-logs/flutter-create.log
+          fi
+          python3 scripts/patch_android.py | tee ci-logs/patch-android.log
+
+      - name: Зависимости
+        run: flutter pub get 2>&1 | tee ci-logs/pub-get.log
+
+      - name: Анализ кода
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee ci-logs/analyze.log
+
+      - name: Тесты приложения
+        run: flutter test 2>&1 | tee ci-logs/flutter-test.log
+
+      - name: Ключ подписи
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "NA_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+            echo "Подпись: постоянный ключ релиза"
+          else
+            echo "Подпись: временный debug-ключ (добавьте ANDROID_KEYSTORE_BASE64 в Secrets)"
+          fi
+
+      - name: Сборка APK
+        run: |
+          flutter build apk --release \
+            --build-name="$VERSION" --build-number="${{ github.run_number }}" \
+            --dart-define=APP_VERSION="$VERSION" \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --dart-define=FIREBASE_API_KEY="$FIREBASE_API_KEY" \
+            --dart-define=FIREBASE_APP_ID="$FIREBASE_APP_ID" \
+            --dart-define=FIREBASE_SENDER_ID="$FIREBASE_SENDER_ID" \
+            --dart-define=FIREBASE_PROJECT_ID="$FIREBASE_PROJECT_ID" \
+            2>&1 | tee ci-logs/build-apk.log
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/NEVER_ALONE-v$VERSION.apk"
+          ls -la dist
+
+      - name: APK как артефакт
+        uses: actions/upload-artifact@v4
+        with:
+          name: NEVER_ALONE-v${{ env.VERSION }}
+          path: dist/*.apk
+          retention-days: 30
+
+      - name: Релиз с APK
+        if: github.ref == 'refs/heads/main' && env.SUPABASE_URL != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: NEVER ALONE v${{ env.VERSION }}
+          make_latest: true
+          files: dist/*.apk
+          body: |
+            Android-приложение NEVER ALONE.
+            Скачайте файл .apk на телефон и установите (разрешите установку из этого источника).
+            Сборка: ${{ github.sha }}
+
+      - name: Отчёт сборки (ветка ci-output)
+        if: always()
+        run: |
+          OUT="$RUNNER_TEMP/ci-output"
+          mkdir -p "$OUT"
+          cp -r ci-logs "$OUT/" 2>/dev/null || true
+          cp dist/*.apk "$OUT/" 2>/dev/null || true
+          cp -r build/test-output "$OUT/" 2>/dev/null || true
+          if [ -d android ]; then tar czf "$OUT/android-project.tgz" --exclude='android/.gradle' --exclude='android/app/build' android; fi
+          echo "run=${{ github.run_number }} sha=${{ github.sha }} status=${{ job.status }}" > "$OUT/STATUS.txt"
+          cd "$OUT"
+          git init -q
+          git checkout -q -b ci-output
+          git add -A
+          git -c user.name="ci" -c user.email="ci@users.noreply.github.com" commit -qm "CI output: run ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-output
